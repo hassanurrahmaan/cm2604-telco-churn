@@ -3,9 +3,12 @@ from hashlib import sha256
 from pathlib import Path
 
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 ROOT = Path(__file__).resolve().parent
 CSV = ROOT / "data/WA_Fn-UseC_-Telco-Customer-Churn.csv"
+OUT = ROOT / "results"
+SEED = 42
 NUM = ["tenure", "MonthlyCharges", "TotalCharges"]
 
 
@@ -26,5 +29,15 @@ def read_data():
     return df.drop(columns="customerID")
 
 
+def explore(train):
+    train[NUM].describe().T.to_csv(OUT / "summary.csv")
+    train.groupby("Churn")[NUM].median().to_csv(OUT / "medians.csv")
+
+
 if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
     data = read_data()
+    train, test = train_test_split(data, test_size=0.2, random_state=SEED,
+                                   stratify=data.Churn)
+    assert train.index.intersection(test.index).empty
+    explore(train)
