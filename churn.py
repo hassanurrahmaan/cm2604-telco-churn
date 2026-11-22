@@ -34,6 +34,7 @@ def read_data():
 
 
 def explore(train):
+    charge_plot(train)
     train[NUM].describe().T.to_csv(OUT / "summary.csv")
     train.groupby("Churn")[NUM].median().to_csv(OUT / "medians.csv")
     months = pd.cut(train.tenure, [-1, 12, 24, 48, 72],
@@ -61,6 +62,31 @@ def explore(train):
         ax.spines[:].set_visible(False)
         ax.tick_params(length=0, pad=6)
     fig.savefig(OUT / "rates.png", dpi=220)
+    plt.close(fig)
+
+
+def charge_plot(train):
+    by_service = train.groupby(["InternetService", "Churn"])
+    bills = by_service.MonthlyCharges.median().unstack()
+    bills.loc["All"] = train.groupby("Churn").MonthlyCharges.median()
+    bills = bills.loc[["All", "Fiber optic", "DSL", "No"]]
+    bills.to_csv(OUT / "charges.csv")
+    by_service.size().to_csv(OUT / "service_counts.csv")
+    fig, ax = plt.subplots(figsize=(9, 2.85), layout="constrained")
+    y = np.arange(4)
+    for offset, label, colour, target in [
+        (0.18, "Stayed", "0.77", 0), (-0.18, "Left", "0.18", 1)
+    ]:
+        bars = ax.barh(y + offset, bills[target], .32, label=label, color=colour)
+        labels = [f"{v:.2f}" for v in bills[target]]
+        ax.bar_label(bars, labels=labels, padding=5, fontsize=10)
+    ax.set(yticks=y, yticklabels=["All accounts", "Fibre optic", "DSL",
+                                "No internet"], xlim=(0, 112), xticks=[])
+    ax.invert_yaxis()
+    ax.legend(loc="lower right", ncol=2, frameon=False)
+    ax.tick_params(length=0, pad=7, labelsize=11)
+    ax.spines[:].set_visible(False)
+    fig.savefig(OUT / "charges.png", dpi=220)
     plt.close(fig)
 
 
