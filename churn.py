@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 CSV = ROOT / "data/WA_Fn-UseC_-Telco-Customer-Churn.csv"
 OUT = ROOT / "results"
 SEED = 42
+AUDIT = ["gender", "SeniorCitizen"]
 NUM = ["tenure", "MonthlyCharges", "TotalCharges"]
 
 
@@ -88,6 +89,14 @@ def charge_plot(train):
     ax.spines[:].set_visible(False)
     fig.savefig(OUT / "charges.png", dpi=220)
     plt.close(fig)
+
+
+def features(df):
+    x = df.drop(columns=["Churn", *AUDIT]).copy()
+    # Keep access type separately so absence is not counted for every add-on.
+    x = x.replace({"No internet service": "No", "No phone service": "No"})
+    x["tenure"] = np.log1p(x.tenure)
+    return x
 
 
 if __name__ == "__main__":
