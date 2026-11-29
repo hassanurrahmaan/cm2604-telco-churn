@@ -7,7 +7,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import (GridSearchCV, StratifiedKFold,
+                                     train_test_split)
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 ROOT = Path(__file__).resolve().parent
 CSV = ROOT / "data/WA_Fn-UseC_-Telco-Customer-Churn.csv"
@@ -99,6 +104,27 @@ def features(df):
     return x
 
 
+def fit_models(x, y):
+    folds = StratifiedKFold(5, shuffle=True, random_state=SEED)
+    categories = x.columns.difference(NUM).tolist()
+    models = {
+        "KNN": (KNeighborsClassifier(), {
+            "n_neighbors": [5, 11, 21, 41, 81],
+            "weights": ["uniform", "distance"], "p": [1, 2]})
+    }
+    for name, (model, grid) in models.items():
+        scaler = StandardScaler()
+        encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+        prep = ColumnTransformer([("num", scaler, NUM),
+                                  ("cat", encoder, categories)])
+        pipe = Pipeline([("prepare", prep), ("model", model)])
+        params = {"model__" + key: values for key, values in grid.items()}
+        search = GridSearchCV(pipe, params, scoring="f1", cv=folds,
+                              n_jobs=2, error_score="raise")
+        search.fit(x, y)
+        print(name, search.best_params_, search.best_score_, flush=True)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     data = read_data()
@@ -106,3 +132,4 @@ if __name__ == "__main__":
                                    stratify=data.Churn)
     assert train.index.intersection(test.index).empty
     explore(train)
+    fit_models(features(train), train.Churn)
