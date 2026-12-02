@@ -8,6 +8,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import (GridSearchCV, StratifiedKFold,
                                      train_test_split)
 from sklearn.neighbors import KNeighborsClassifier
@@ -110,10 +112,15 @@ def fit_models(x, y):
     models = {
         "KNN": (KNeighborsClassifier(), {
             "n_neighbors": [5, 11, 21, 41, 81],
-            "weights": ["uniform", "distance"], "p": [1, 2]})
+            "weights": ["uniform", "distance"], "p": [1, 2]}),
+        "Logistic": (LogisticRegression(max_iter=2000), {
+            "C": [0.01, 0.1, 1, 10], "class_weight": [None, "balanced"]}),
+        "Forest": (RandomForestClassifier(random_state=SEED), {
+            "max_depth": [6, 12, None], "min_samples_leaf": [1, 5, 15],
+            "class_weight": [None, "balanced"]})
     }
     for name, (model, grid) in models.items():
-        scaler = StandardScaler()
+        scaler = "passthrough" if name == "Forest" else StandardScaler()
         encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
         prep = ColumnTransformer([("num", scaler, NUM),
                                   ("cat", encoder, categories)])
@@ -122,6 +129,10 @@ def fit_models(x, y):
         search = GridSearchCV(pipe, params, scoring="f1", cv=folds,
                               n_jobs=2, error_score="raise")
         search.fit(x, y)
+        scores = pd.DataFrame(search.cv_results_)
+        cols = ["params", "mean_test_score", "std_test_score"]
+        cols += [f"split{i}_test_score" for i in range(5)]
+        scores[cols].to_csv(OUT / f"{name}_cv.csv", index=False)
         print(name, search.best_params_, search.best_score_, flush=True)
 
 
