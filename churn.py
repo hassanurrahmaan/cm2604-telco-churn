@@ -119,6 +119,7 @@ def fit_models(x, y):
             "max_depth": [6, 12, None], "min_samples_leaf": [1, 5, 15],
             "class_weight": [None, "balanced"]})
     }
+    fits = {}
     for name, (model, grid) in models.items():
         scaler = "passthrough" if name == "Forest" else StandardScaler()
         encoder = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
@@ -133,7 +134,17 @@ def fit_models(x, y):
         cols = ["params", "mean_test_score", "std_test_score"]
         cols += [f"split{i}_test_score" for i in range(5)]
         scores[cols].to_csv(OUT / f"{name}_cv.csv", index=False)
+        # Each grid contains the original model's default settings.
+        default = {key: pipe.get_params()[key] for key in params}
+        base = scores.index[scores.params == default].item()
+        for setting, fitted, row in [
+            ("Baseline", pipe.fit(x, y), base),
+            ("Tuned", search.best_estimator_, search.best_index_)
+        ]:
+            fits[name, setting] = (fitted, scores.mean_test_score[row],
+                                   scores.std_test_score[row])
         print(name, search.best_params_, search.best_score_, flush=True)
+    return fits
 
 
 if __name__ == "__main__":
@@ -143,4 +154,4 @@ if __name__ == "__main__":
                                    stratify=data.Churn)
     assert train.index.intersection(test.index).empty
     explore(train)
-    fit_models(features(train), train.Churn)
+    fitted_models = fit_models(features(train), train.Churn)
