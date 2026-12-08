@@ -10,6 +10,9 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, average_precision_score,
+                             confusion_matrix, f1_score, precision_score,
+                             recall_score, roc_auc_score)
 from sklearn.model_selection import (GridSearchCV, StratifiedKFold,
                                      train_test_split)
 from sklearn.neighbors import KNeighborsClassifier
@@ -147,6 +150,27 @@ def fit_models(x, y):
     return fits
 
 
+def evaluate(fits, test):
+    # Select by training folds before evaluating the held-out records.
+    winner = max(fits, key=lambda key: fits[key][1])
+    print("Selected by validation F1", winner)
+    x, y = features(test), test.Churn
+    rows = []
+    for (model, setting), (pipe, mean, sd) in fits.items():
+        p = pipe.predict_proba(x)[:, 1]
+        pred = pd.Series((p > 0.5).astype(int), index=y.index)
+        tn, fp, fn, tp = confusion_matrix(y, pred).ravel()
+        rows.append(dict(model=model, setting=setting, cv_f1=mean, cv_sd=sd,
+                         accuracy=accuracy_score(y, pred),
+                         precision=precision_score(y, pred),
+                         recall=recall_score(y, pred), f1=f1_score(y, pred),
+                         auc=roc_auc_score(y, p), ap=average_precision_score(y, p),
+                         tn=tn, fp=fp, fn=fn, tp=tp))
+    results = pd.DataFrame(rows)
+    results.to_csv(OUT / "scores.csv", index=False)
+    print(results.round(4).to_string(index=False))
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     data = read_data()
@@ -155,3 +179,4 @@ if __name__ == "__main__":
     assert train.index.intersection(test.index).empty
     explore(train)
     fitted_models = fit_models(features(train), train.Churn)
+    evaluate(fitted_models, test)
