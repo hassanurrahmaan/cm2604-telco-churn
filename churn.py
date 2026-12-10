@@ -150,6 +150,18 @@ def fit_models(x, y):
     return fits
 
 
+def audit(test, prediction):
+    rows = []
+    for field in AUDIT:
+        for group, part in test.groupby(field):
+            tpred = prediction.loc[part.index]
+            tn, fp, fn, tp = confusion_matrix(part.Churn, tpred).ravel()
+            rows.append(dict(field=field, group=group, n=len(part),
+                             tn=tn, fp=fp, fn=fn, tp=tp,
+                             recall=tp/(tp+fn), fpr=fp/(fp+tn)))
+    pd.DataFrame(rows).to_csv(OUT / "audit.csv", index=False)
+
+
 def evaluate(fits, test):
     # Select by training folds before evaluating the held-out records.
     winner = max(fits, key=lambda key: fits[key][1])
@@ -166,6 +178,8 @@ def evaluate(fits, test):
                          recall=recall_score(y, pred), f1=f1_score(y, pred),
                          auc=roc_auc_score(y, p), ap=average_precision_score(y, p),
                          tn=tn, fp=fp, fn=fn, tp=tp))
+        if (model, setting) == winner:
+            audit(test, pred)
     results = pd.DataFrame(rows)
     results.to_csv(OUT / "scores.csv", index=False)
     print(results.round(4).to_string(index=False))
