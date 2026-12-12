@@ -1,6 +1,11 @@
 """Reproduce the CM2604 churn analysis from the original Kaggle CSV."""
+import os
 from hashlib import sha256
 from pathlib import Path
+
+# Keep distance calculations consistent across runs.
+for key in ["OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"]:
+    os.environ[key] = "1"
 
 import matplotlib
 matplotlib.use("Agg")
